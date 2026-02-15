@@ -9,75 +9,67 @@ import {
   Delete,
 } from "routing-controllers";
 
-import { readUsers, writeUsers } from "../utils/userRepository.ts";
-import type { User } from "../models/user.ts";
-import type { CreateUserDto, UpdateUserDto } from "../dto/user.dto.ts";
+import { AppDataSource } from "../data-source/data-source.ts";
+import { User } from "../entity/User.ts";
 
 @JsonController("/users")
 export class UserController {
   @Get("/")
   async getAll() {
-    const users = await readUsers();
+    const users = await AppDataSource.getRepository(User).find();
 
     return users;
   }
 
   @Post("/")
-  async create(@Body() body: CreateUserDto) {
-    const existingUsers = await readUsers();
+  async create(@Body() body: Partial<User>) {
+    const userRepository = AppDataSource.getRepository(User);
 
-    const newUser = {
-      id: Math.floor(Math.random() * 1000),
-      name: body.user,
+    if (!body.name || !body.email) {
+      throw new Error("Name and email are required");
+    }
+
+    const newUser = userRepository.create({
+      name: body.name,
       email: body.email,
-    };
+    });
 
-    existingUsers.push(newUser);
-
-    await writeUsers(existingUsers);
+    await userRepository.save(newUser);
 
     return newUser;
   }
 
   @Patch("/:id")
-  async update(@Param("id") id: number, @Body() body: UpdateUserDto) {
-    const users = await readUsers();
+  async update(@Param("id") id: number, @Body() body: Partial<User>) {
+    const userRepository = AppDataSource.getRepository(User);
+    const user = await userRepository.findOneBy({ id: Number(id) });
 
-    const userIndex = users.findIndex((u) => u.id === Number(id));
-
-    if (userIndex === -1 || !users[userIndex]) {
+    if (!user) {
       throw new Error("User not found");
     }
 
-    const existingUser = users[userIndex];
-
     const updatedUser: User = {
-      ...existingUser,
-      id: existingUser.id,
-      name: body.user ?? existingUser.name,
-      email: body.email ?? existingUser.email,
+      ...user,
+      id: user.id,
+      name: body.name ?? user.name,
+      email: body.email ?? user.email,
     };
 
-    users[userIndex] = updatedUser;
-
-    await writeUsers(users);
+    await userRepository.save(updatedUser);
 
     return updatedUser;
   }
 
   @Delete("/:id")
   async delete(@Param("id") id: number) {
-    const users = await readUsers();
+    const userRepository = AppDataSource.getRepository(User);
+    const user = await userRepository.findOneBy({ id: Number(id) });
 
-    const userIndex = users.findIndex((u) => u.id === Number(id));
-
-    if (userIndex === -1 || !users[userIndex]) {
+    if (!user) {
       throw new Error("User not found");
     }
 
-    users.splice(userIndex, 1);
-
-    await writeUsers(users);
+    await userRepository.remove(user);
 
     return { message: "User deleted successfully" };
   }

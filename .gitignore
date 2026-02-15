@@ -14,3 +14,11 @@
 # misc
 .env
 
+# local-only source dirs
+/src/models/
+/src/data/
+/src/routes/
+/src/utils/
+/src/dto/
+/src/constants/
+
